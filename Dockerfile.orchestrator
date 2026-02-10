@@ -1,0 +1,51 @@
+# Root-level Dockerfile for orchestrator that includes Helm charts
+# Build context: repo root (so we can COPY charts/)
+
+# ── Build the Node.js app ────────────────────────────────────────────
+FROM node:20-alpine AS builder
+WORKDIR /app
+
+COPY backend/package.json backend/package-lock.json* ./
+RUN npm ci || npm install
+
+COPY backend/prisma ./prisma
+RUN npx prisma generate
+
+COPY backend/tsconfig.json ./
+COPY backend/src ./src
+RUN npm run build
+
+# ── Production stage ─────────────────────────────────────────────────
+FROM node:20-alpine
+RUN apk add --no-cache curl bash openssl
+
+# Install Helm
+RUN curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+
+# Install kubectl
+RUN curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl" \
+    && chmod +x kubectl && mv kubectl /usr/local/bin/
+
+WORKDIR /app
+
+# Copy production deps
+COPY backend/package.json backend/package-lock.json* ./
+RUN npm ci --omit=dev || npm install --omit=dev
+
+# Copy Prisma client + schema
+COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
+COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
+COPY backend/prisma ./prisma
+
+# Copy compiled app
+COPY --from=builder /app/dist ./dist
+
+# Copy Helm charts for store provisioning
+COPY charts/store-woocommerce /app/charts/store-woocommerce
+COPY charts/store-medusa /app/charts/store-medusa
+
+ENV NODE_ENV=production
+ENV PORT=3000
+EXPOSE 3000
+
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/index.js"]

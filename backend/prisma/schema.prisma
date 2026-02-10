@@ -1,0 +1,40 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Store {
+  id           String    @id @default(uuid())
+  name         String
+  engine       String    @default("woocommerce") // woocommerce | medusa
+  status       String    @default("provisioning") // provisioning | ready | failed | deleting
+  namespace    String    @unique
+  storeUrl     String?   @map("store_url")
+  adminUrl     String?   @map("admin_url")
+  adminUser    String?   @default("admin") @map("admin_user")
+  adminPass    String?   @map("admin_pass")
+  errorMessage String?   @map("error_message")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  deletedAt    DateTime? @map("deleted_at")
+
+  auditLogs AuditLog[]
+
+  @@map("stores")
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  storeId   String?  @map("store_id")
+  action    String   // create, delete, status_change, retry
+  detail    Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  store Store? @relation(fields: [storeId], references: [id])
+
+  @@map("audit_log")
+}

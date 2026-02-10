@@ -1,0 +1,114 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: wordpress
+  labels:
+    {{- include "store.labels" . | nindent 4 }}
+    {{- include "wordpress.selectorLabels" . | nindent 4 }}
+spec:
+  serviceName: wordpress
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "wordpress.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "wordpress.selectorLabels" . | nindent 8 }}
+    spec:
+      initContainers:
+      - name: wait-for-mariadb
+        image: busybox:1.36
+        command:
+        - sh
+        - -c
+        - |
+          echo "Waiting for MariaDB..."
+          until nc -z mariadb 3306; do
+            echo "MariaDB not ready yet, waiting..."
+            sleep 3
+          done
+          echo "MariaDB is ready!"
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            cpu: 50m
+            memory: 32Mi
+      containers:
+      - name: wordpress
+        image: {{ .Values.wordpress.image }}
+        ports:
+        - containerPort: 8080
+        env:
+        - name: WORDPRESS_DATABASE_HOST
+          value: mariadb
+        - name: WORDPRESS_DATABASE_PORT_NUMBER
+          value: "3306"
+        - name: WORDPRESS_DATABASE_NAME
+          value: {{ .Values.mariadb.database }}
+        - name: WORDPRESS_DATABASE_USER
+          value: {{ .Values.mariadb.user }}
+        - name: WORDPRESS_DATABASE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: db-secret
+              key: mariadb-password
+        - name: WORDPRESS_USERNAME
+          value: {{ .Values.wordpress.adminUser }}
+        - name: WORDPRESS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: wp-secret
+              key: wordpress-password
+        - name: WORDPRESS_BLOG_NAME
+          value: {{ .Values.storeName | quote }}
+        - name: WORDPRESS_PLUGINS
+          value: "woocommerce"
+        - name: WORDPRESS_SCHEME
+          value: "http"
+        - name: PHP_MEMORY_LIMIT
+          value: "512M"
+        - name: WORDPRESS_EXTRA_WP_CONFIG_CONTENT
+          value: |
+            define('WP_SITEURL', 'http://{{ include "store.hostname" . }}');
+            define('WP_HOME', 'http://{{ include "store.hostname" . }}');
+            define('WP_MEMORY_LIMIT', '512M');
+            define('WP_MAX_MEMORY_LIMIT', '512M');
+        volumeMounts:
+        - name: wordpress-data
+          mountPath: /bitnami/wordpress
+        resources:
+          {{- toYaml .Values.wordpress.resources | nindent 10 }}
+        readinessProbe:
+          httpGet:
+            path: /wp-login.php
+            port: 8080
+            httpHeaders:
+            - name: Host
+              value: {{ include "store.hostname" . }}
+          initialDelaySeconds: 120
+          periodSeconds: 15
+          timeoutSeconds: 10
+          failureThreshold: 20
+        livenessProbe:
+          httpGet:
+            path: /wp-login.php
+            port: 8080
+            httpHeaders:
+            - name: Host
+              value: {{ include "store.hostname" . }}
+          initialDelaySeconds: 180
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 10
+  volumeClaimTemplates:
+  - metadata:
+      name: wordpress-data
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      storageClassName: {{ .Values.storageClass }}
+      resources:
+        requests:
+          storage: 2Gi

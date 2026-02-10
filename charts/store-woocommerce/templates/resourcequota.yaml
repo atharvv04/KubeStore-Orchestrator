@@ -1,0 +1,17 @@
+{{- if .Values.resourceQuota.enabled }}
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: store-quota
+  labels:
+    {{- include "store.labels" . | nindent 4 }}
+spec:
+  hard:
+    requests.cpu: {{ .Values.resourceQuota.cpu | quote }}
+    requests.memory: {{ .Values.resourceQuota.memory }}
+    limits.cpu: {{ .Values.resourceQuota.cpu | quote }}
+    limits.memory: {{ .Values.resourceQuota.memory }}
+    persistentvolumeclaims: {{ .Values.resourceQuota.pvcs | quote }}
+    requests.storage: {{ .Values.resourceQuota.storage }}
+    pods: {{ .Values.resourceQuota.pods | quote }}
+{{- end }}

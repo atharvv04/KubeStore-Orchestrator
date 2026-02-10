@@ -1,0 +1,54 @@
+# These values are set dynamically by the orchestrator via --set flags
+storeName: my-store
+storeId: "00000000"
+baseDomain: urumi.local
+ingressClass: nginx
+storageClass: standard
+
+wordpress:
+  image: bitnami/wordpress:latest
+  adminUser: admin
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "2"
+      memory: 2Gi
+
+mariadb:
+  image: bitnami/mariadb:latest
+  rootPassword: ""   # generated via secret template
+  database: wordpress
+  user: wp_user
+  storage: 2Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+resourceQuota:
+  enabled: true
+  cpu: "4"
+  memory: 4Gi
+  pods: "10"
+  pvcs: "4"
+  storage: 10Gi
+
+limitRange:
+  enabled: true
+  defaultCpu: 500m
+  defaultMemory: 512Mi
+  defaultRequestCpu: 100m
+  defaultRequestMemory: 128Mi
+
+networkPolicy:
+  enabled: true
+  ingressNamespace: ingress-nginx
+
+bootstrap:
+  enabled: true
+  image: bitnami/wordpress:latest

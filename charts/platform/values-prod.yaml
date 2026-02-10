@@ -1,0 +1,28 @@
+# Production overrides (k3s VPS)
+global:
+  baseDomain: urumi.example.com
+  ingressClass: traefik
+  storageClass: local-path
+  imagePullPolicy: Always
+
+orchestrator:
+  image: ghcr.io/OWNER/urumi-orchestrator:v1
+  imagePullPolicy: Always
+  replicas: 1
+  env:
+    MAX_STORES: "50"
+    LOG_LEVEL: "info"
+
+dashboard:
+  image: ghcr.io/OWNER/urumi-dashboard:v1
+  imagePullPolicy: Always
+  replicas: 1
+
+platformDb:
+  storage: 10Gi
+
+ingress:
+  enabled: true
+  tls: true
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod

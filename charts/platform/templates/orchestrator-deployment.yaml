@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: urumi-orchestrator
+  labels:
+    {{- include "platform.labels" . | nindent 4 }}
+    {{- include "orchestrator.selectorLabels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.orchestrator.replicas }}
+  selector:
+    matchLabels:
+      {{- include "orchestrator.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "orchestrator.selectorLabels" . | nindent 8 }}
+    spec:
+      serviceAccountName: urumi-orchestrator
+      containers:
+      - name: orchestrator
+        image: {{ .Values.orchestrator.image }}
+        imagePullPolicy: {{ .Values.orchestrator.imagePullPolicy | default .Values.global.imagePullPolicy }}
+        ports:
+        - containerPort: {{ .Values.orchestrator.port }}
+        env:
+        - name: PORT
+          value: {{ .Values.orchestrator.port | quote }}
+        - name: NODE_ENV
+          value: "production"
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: platform-db-secret
+              key: POSTGRES_PASSWORD
+        - name: DATABASE_URL
+          value: "postgresql://urumi:$(POSTGRES_PASSWORD)@urumi-platform-db:{{ .Values.platformDb.port }}/{{ .Values.platformDb.database }}"
+        - name: BASE_DOMAIN
+          value: {{ .Values.global.baseDomain }}
+        - name: INGRESS_CLASS
+          value: {{ .Values.global.ingressClass }}
+        - name: STORAGE_CLASS
+          value: {{ .Values.global.storageClass }}
+        - name: MAX_STORES
+          value: {{ .Values.orchestrator.env.MAX_STORES | quote }}
+        - name: PROVISION_TIMEOUT_SEC
+          value: {{ .Values.orchestrator.env.PROVISION_TIMEOUT_SEC | quote }}
+        - name: PROVISION_CONCURRENCY
+          value: {{ .Values.orchestrator.env.PROVISION_CONCURRENCY | quote }}
+        - name: RECONCILE_INTERVAL_SEC
+          value: {{ .Values.orchestrator.env.RECONCILE_INTERVAL_SEC | quote }}
+        - name: LOG_LEVEL
+          value: {{ .Values.orchestrator.env.LOG_LEVEL | quote }}
+        - name: WOO_CHART_PATH
+          value: "/app/charts/store-woocommerce"
+        - name: MEDUSA_CHART_PATH
+          value: "/app/charts/store-medusa"
+        resources:
+          {{- toYaml .Values.orchestrator.resources | nindent 10 }}
+        readinessProbe:
+          httpGet:
+            path: /api/health
+            port: {{ .Values.orchestrator.port }}
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /api/health
+            port: {{ .Values.orchestrator.port }}
+          initialDelaySeconds: 15
+          periodSeconds: 30

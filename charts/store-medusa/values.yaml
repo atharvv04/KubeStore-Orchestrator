@@ -1,0 +1,6 @@
+# Stub values - same interface as store-woocommerce for plug-in readiness
+storeName: my-store
+storeId: "00000000"
+baseDomain: urumi.local
+ingressClass: nginx
+storageClass: standard

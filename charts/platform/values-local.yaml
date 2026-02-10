@@ -1,0 +1,15 @@
+# Local development overrides (Kind cluster)
+global:
+  baseDomain: urumi.local
+  ingressClass: nginx
+  storageClass: standard
+
+orchestrator:
+  image: urumi-orchestrator:local
+  imagePullPolicy: Never
+  env:
+    LOG_LEVEL: "debug"
+
+dashboard:
+  image: urumi-dashboard:local
+  imagePullPolicy: Never
